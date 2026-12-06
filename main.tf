@@ -1,41 +1,72 @@
-# Copyright IBM Corp. 2020, 2024
-# SPDX-License-Identifier: MPL-2.0
-
-# The following configuration uses a provider which provisions [fake] resources
-# to a fictitious cloud vendor called "Fake Web Services". Configuration for
-# the fakewebservices provider can be found in provider.tf.
-#
-# After running the setup script (./scripts/setup.sh), feel free to change these
-# resources and 'terraform apply' as much as you'd like! These resources are
-# purely for demonstration and created in HCP Terraform, scoped to your HCP Terraform
-# user account.
-#
-# To review the provider and documentation for the available resources and
-# schemas, see: https://registry.terraform.io/providers/hashicorp/fakewebservices
-#
-# If you're looking for the configuration for the remote backend, you can find that
-# in backend.tf.
-
-
-resource "fakewebservices_vpc" "primary_vpc" {
-  name       = "Primary VPC"
-  cidr_block = "0.0.0.0/1"
+# Uses the account's existing default VPC and one of its subnets.
+# This is a disposable AWS lab, not a production network design.
+data "aws_vpc" "default" {
+  default = true
 }
 
-resource "fakewebservices_server" "servers" {
-  count = 2
-
-  name = "Server ${count.index + 1}"
-  type = "t2.micro"
-  vpc  = fakewebservices_vpc.primary_vpc.name
+data "aws_subnets" "default" {
+  filter {
+    name   = "vpc-id"
+    values = [data.aws_vpc.default.id]
+  }
 }
 
-resource "fakewebservices_load_balancer" "primary_lb" {
-  name    = "Primary Load Balancer"
-  servers = fakewebservices_server.servers[*].name
+data "aws_ssm_parameter" "al2023" {
+  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
 }
 
-resource "fakewebservices_database" "prod_db" {
-  name = "Production DB"
-  size = 256
+resource "aws_iam_role" "ssm" {
+  name_prefix = "demo-net-ssm-"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "ec2.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "ssm_core" {
+  role       = aws_iam_role.ssm.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+resource "aws_iam_instance_profile" "ssm" {
+  name_prefix = "demo-net-profile-"
+  role        = aws_iam_role.ssm.name
+}
+
+resource "aws_instance" "app" {
+  ami                         = data.aws_ssm_parameter.al2023.value
+  instance_type               = var.instance_type
+  subnet_id                   = sort(data.aws_subnets.default.ids)[0]
+  vpc_security_group_ids      = [aws_security_group.app.id]
+  associate_public_ip_address = true
+  iam_instance_profile        = aws_iam_instance_profile.ssm.name
+  user_data                   = file("${path.module}/user-data/app.sh")
+
+  root_block_device {
+    volume_size = 8
+    encrypted   = true
+  }
+
+  tags = { Name = "demo-app" }
+}
+
+resource "aws_instance" "worker" {
+  ami                         = data.aws_ssm_parameter.al2023.value
+  instance_type               = var.instance_type
+  subnet_id                   = sort(data.aws_subnets.default.ids)[0]
+  vpc_security_group_ids      = [aws_security_group.worker.id]
+  associate_public_ip_address = true
+  iam_instance_profile        = aws_iam_instance_profile.ssm.name
+  user_data                   = file("${path.module}/user-data/worker.sh")
+
+  root_block_device {
+    volume_size = 8
+    encrypted   = true
+  }
+
+  tags = { Name = "demo-worker" }
 }
