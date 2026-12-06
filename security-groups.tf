@@ -3,13 +3,6 @@ resource "aws_security_group" "app" {
   description = "Application component"
   vpc_id      = data.aws_vpc.default.id
 
-  ingress {
-    description     = "Worker to application callback (pending)"
-    from_port       = 8080
-    to_port         = 8080
-    protocol        = "tcp"
-    security_groups = [aws_security_group.worker.id]
-  }
 
   egress {
     description = "Existing outbound connectivity for this lab"
@@ -33,8 +26,8 @@ resource "aws_security_group" "worker" {
 
   ingress {
     description     = "App to worker traffic (existing rule)"
-    from_port       = 9000
-    to_port         = 9000
+    from_port       = 9090
+    to_port         = 9090
     protocol        = "tcp"
     security_groups = [aws_security_group.app.id]
   }
