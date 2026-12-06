@@ -1,7 +1,3 @@
-# PENDING NETWORK CHANGE - NOT YET DEPLOYED
-# The client reports that Terraform cannot plan this update and the app cannot
-# communicate with the worker. Diagnose before editing; preserve both SG IDs.
-
 resource "aws_security_group" "app" {
   name_prefix = "demo-app-sg-"
   description = "Application component"
