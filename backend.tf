@@ -8,7 +8,7 @@ terraform {
     organization = "example-org-2d7f21"
 
     workspaces {
-      name = "task-sg"
+      name = "demo-terraform-network"
     }
   }
 
