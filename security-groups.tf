@@ -13,7 +13,7 @@ resource "aws_security_group" "app" {
   }
 
   lifecycle {
-    prevent_destroy = true
+    prevent_destroy = false
   }
 
   tags = { Name = "demo-app-sg" }
@@ -41,7 +41,7 @@ resource "aws_security_group" "worker" {
   }
 
   lifecycle {
-    prevent_destroy = true
+    prevent_destroy = false
   }
 
   tags = { Name = "demo-worker-sg" }
